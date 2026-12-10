@@ -18,7 +18,8 @@ def create_app():
     db.init_app(app)
     JWTManager(app)
 
-    app.config["REDIS_CLIENT"] = get_redis_client()
+    with app.app_context():
+        app.config["REDIS_CLIENT"] = get_redis_client()
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(admin_bp, url_prefix="/api/admin")

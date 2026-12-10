@@ -16,6 +16,13 @@ export default {
             evalRemarks: ''
         };
     },
+    computed: {
+    selectedExam() {
+        return this.examinerExams.find(
+            e => e.id === this.slotForm.exam_id
+        ) || null;
+    }
+},
     async mounted() {
         await this.loadExaminerData();
     },
@@ -29,21 +36,140 @@ export default {
             <div class="row g-4">
                 <div class="col-md-5">
                     <div class="card p-3 shadow-sm mb-3">
-                        <h5>Create Slot</h5>
-                        <form @submit.prevent="createSlot">
-                            <select v-model="slotForm.exam_id" class="form-select mb-2" required>
-                                <option disabled value="">Select Exam</option>
-                                <option v-for="e in examinerExams" :value="e.id">{{ e.exam_name }} ({{ e.status }})</option>
-                            </select>
-                            <input v-model="slotForm.slot_date" type="date" class="form-control mb-2" required>
-                            <div class="row g-2 mb-2">
-                                <div class="col"><input v-model="slotForm.start_time" type="time" class="form-control" required></div>
-                                <div class="col"><input v-model="slotForm.end_time" type="time" class="form-control" required></div>
-                            </div>
-                            <input v-model="slotForm.max_capacity" type="number" min="1" class="form-control mb-2" placeholder="Capacity" required>
-                            <input v-model="slotForm.meeting_link" class="form-control mb-2" placeholder="Meeting Link">
-                            <button class="btn btn-primary btn-sm" type="submit">Add Slot</button>
-                        </form>
+<h5>Create Slot</h5>
+
+<form @submit.prevent="createSlot">
+
+    <label class="form-label">Examination</label>
+
+    <select v-model="slotForm.exam_id"
+            @change="calculateEndTime"
+            class="form-select mb-2" required>
+
+        <option disabled value="">Select Exam</option>
+
+        <option v-for="e in examinerExams" :value="e.id">
+            {{ e.exam_name }} ({{ e.status }})
+        </option>
+
+    </select>
+
+    <!-- Examination Details -->
+
+    <div v-if="selectedExam"
+         class="bg-light border rounded p-3 mb-3 small">
+
+        <h6 class="mb-3">Examination Details</h6>
+
+        <div class="mb-2">
+            <strong>Course:</strong>
+            {{ selectedExam.course_name }}
+        </div>
+
+        <div class="mb-2">
+            <strong>Duration:</strong>
+            {{ selectedExam.duration }} minutes
+        </div>
+
+        <div class="mb-2">
+            <strong>Maximum Marks:</strong>
+            {{ selectedExam.max_marks }}
+        </div>
+
+        <hr>
+
+        <div class="mb-2">
+            <strong>Slot Creation Start:</strong>
+            {{ selectedExam.slot_creation_start }}
+        </div>
+
+        <div class="mb-2">
+            <strong>Slot Creation End:</strong>
+            {{ selectedExam.slot_creation_end }}
+        </div>
+
+        <div class="mb-2">
+            <strong>Student Booking Start:</strong>
+            {{ selectedExam.slot_booking_start }}
+        </div>
+
+        <div class="mb-2">
+            <strong>Student Booking End:</strong>
+            {{ selectedExam.slot_booking_end }}
+        </div>
+
+        <div class="mb-2">
+            <strong>Status:</strong>
+            {{ selectedExam.status }}
+        </div>
+
+        <div v-if="selectedExam.instructions">
+            <strong>Instructions:</strong>
+            {{ selectedExam.instructions }}
+        </div>
+
+    </div>
+
+    <label class="form-label">Examination Date</label>
+
+    <input v-model="slotForm.slot_date"
+           type="date"
+           class="form-control mb-2"
+           required>
+
+    <small v-if="selectedExam"
+           class="text-muted d-block mb-3">
+        Preferably select a date after the student
+        booking deadline.
+    </small>
+
+    <div class="row g-2 mb-2">
+
+        <div class="col">
+
+            <label class="form-label">Start Time</label>
+
+            <input v-model="slotForm.start_time"
+                   @change="calculateEndTime"
+                   type="time"
+                   class="form-control"
+                   required>
+
+        </div>
+
+        <div class="col">
+
+            <label class="form-label">End Time</label>
+
+            <input v-model="slotForm.end_time"
+                   type="time"
+                   class="form-control"
+                   required readonly>
+
+        </div>
+
+    </div>
+
+    <label class="form-label">Maximum Capacity</label>
+
+    <input v-model="slotForm.max_capacity"
+           type="number"
+           min="1"
+           class="form-control mb-2"
+           required>
+
+    <label class="form-label">Meeting Link</label>
+
+    <input v-model="slotForm.meeting_link"
+           class="form-control mb-3"
+           placeholder="Meeting Link">
+
+    <button class="btn btn-primary btn-sm"
+            type="submit">
+        Add Slot
+    </button>
+
+</form>
                     </div>
                 </div>
                 <div class="col-md-7">
@@ -106,6 +232,35 @@ export default {
         </div>
     `,
     methods: {
+        calculateEndTime() {
+    if (!this.selectedExam || !this.slotForm.start_time) {
+        return;
+    }
+
+    const duration = Number(this.selectedExam.duration);
+
+    if (!Number.isFinite(duration) || duration <= 0) {
+        return;
+    }
+
+    const [hours, minutes] =
+        this.slotForm.start_time.split(':').map(Number);
+
+    const totalMinutes = hours * 60 + minutes + duration;
+
+    if (totalMinutes >= 1440) {
+        this.slotForm.end_time = '';
+        this.notify('Slot cannot extend beyond midnight', 'error');
+        return;
+    }
+
+    const endHours = Math.floor(totalMinutes / 60);
+    const endMinutes = totalMinutes % 60;
+
+    this.slotForm.end_time =
+        String(endHours).padStart(2, '0') + ':' +
+        String(endMinutes).padStart(2, '0');
+},
         async loadExaminerData() {
             const d = await this.api('/api/examiner/dashboard');
             this.examinerStats = { Exams: d.assigned_exams_count, Slots: d.created_slots_count };

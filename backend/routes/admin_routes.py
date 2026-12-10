@@ -63,7 +63,7 @@ def courses():
     if not data.get("course_code") or not data.get("course_name"):
         return jsonify({"error": "Course code and name required"}), 400
     if Course.query.filter_by(course_code=data["course_code"]).first():
-        return jsonify({"error": "Course code exists"}), 400
+        return jsonify({"error": "A course with this code already exists!"}), 400
 
     course = Course(
         course_code=data["course_code"],

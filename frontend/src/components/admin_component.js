@@ -25,14 +25,6 @@ export default {
         };
     },
     computed: {
-            today(){
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = String(now.getMonth()+1).padStart(2, '0');
-        const day = String(now.getDate()).padStart(2, '0');
-
-        return `${year}-${month}-${day}`;
-    },
         filteredAdminExams() {
             const q = this.adminSearch.toLowerCase();
             return this.exams.filter(e => e.exam_name.toLowerCase().includes(q) || e.course_name.toLowerCase().includes(q));
@@ -44,7 +36,7 @@ export default {
     template: `
         <div>
             <ul class="nav nav-pills mb-3">
-                <li class="nav-item" v-for="tab in ['overview', 'courses', 'exams', 'rubrics', 'examiners', 'slots_bookings']">
+                <li class="nav-item" v-for="tab in ['overview', 'courses', 'exams', 'rubrics', 'examiners', 'students', 'slots_bookings']">
                     <a class="nav-link text-capitalize" :class="{ active: adminTab === tab }" href="#" @click.prevent="switchTab(tab)">
                         {{ tab.replace('_', ' & ') }}
                     </a>
@@ -223,6 +215,10 @@ export default {
                             </tr>
                         </tbody>
                     </table>
+                    </div>
+                </div>
+            <div v-if="adminTab === 'students'">
+                <div>
                     <h6>Students</h6>
                     <table class="table table-bordered bg-white table-sm">
                         <thead><tr><th>Name</th><th>Email</th><th>Dept</th><th>Status</th></tr></thead>
@@ -234,6 +230,7 @@ export default {
                     </table>
                 </div>
             </div>
+
 
             <div v-if="adminTab === 'slots_bookings'">
                 <h5>All Slots</h5>
@@ -280,7 +277,8 @@ export default {
             if (tab === 'courses') await this.loadCourses();
             if (tab === 'exams') { await this.loadCourses(); await this.loadExaminers(); await this.loadExams(); }
             if (tab === 'rubrics') { await this.loadExams(); await this.loadRubrics(); }
-            if (tab === 'examiners') { await this.loadExaminers(); await this.loadStudents(); }
+            if (tab === 'examiners') await this.loadExaminers();
+if (tab === 'students') await this.loadStudents();
             if (tab === 'slots_bookings') { await this.loadExaminers(); await this.loadSlotsBookings(); }
         },
         async loadOverview() {
@@ -295,9 +293,15 @@ export default {
         },
         async loadCourses() { this.courses = await this.api('/api/admin/courses'); },
         async saveCourse() {
+            try{
+
+            
             if (this.editingCourse) await this.api(`/api/admin/courses/${this.editingCourse}`, 'PUT', this.courseForm);
             else await this.api('/api/admin/courses', 'POST', this.courseForm);
             this.resetCourse(); await this.loadCourses(); this.notify('Course saved');
+            }catch (error){
+                this.notify(error.message, 'error');
+            }
         },
         editCourse(c) { this.editingCourse = c.id; this.courseForm = { ...c }; },
         resetCourse() { this.editingCourse = null; this.courseForm = { course_code: '', course_name: '', description: '', status: 'Active' }; },
