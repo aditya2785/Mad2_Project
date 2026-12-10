@@ -7,3 +7,4 @@ celery
 werkzeug
 packaging
 python-dateutil
+psycopg2-binary
